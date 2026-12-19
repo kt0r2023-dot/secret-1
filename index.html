@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="Анонимная ретро-открытка: маленький пиксельный фильм на 38 секунд.">
+<meta name="description" content="Анонимная ретро-открытка: маленький пиксельный фильм на 35 секунд.">
 <title>Вам отправили открытку от анонима</title>
 <style>
 :root { --px: 1px; }
@@ -81,7 +81,7 @@ body { position: fixed; inset: 0; }
 </head>
 <body>
 <div id="stage">
-  <div id="unit" role="img" aria-label="Пиксельная ретро-открытка: письмо, инвентарь, собачка-курьер и красное сердце">
+  <div id="unit" role="img" aria-label="Пиксельная ретро-открытка: письмо, инвентарь, курьер в красной форме и красное сердце">
     <canvas id="screen" width="270" height="480"></canvas>
     <div id="scan" class="crt"></div>
     <div id="band" class="crt"></div>
@@ -2323,28 +2323,66 @@ function drawS1(t) {
       if (on < 0.6) { R(0, 240 - hh / 2, 270, hh, '#ffffff'); g.globalAlpha = (1 - on / 0.6) * 0.85; R(0, 0, 270, 480, '#ffffff'); g.globalAlpha = 1; }
       else { g.globalAlpha = (1 - on) * 0.55; R(0, 0, 270, 480, '#ffffff'); g.globalAlpha = 1; }
     }
-    // напоминание о звуке в первые секунды
-    if (t > 0.8 && t < 4.5) {
-      const wa = t < 4.0 ? 1 : 1 - inv(4.0, 4.5, t);
-      const bx = 62, by = 402, bw = 146, bh = 20;
-      g.globalAlpha = (0.92 + 0.08 * Math.sin(t * 7)) * wa;
-      R(bx, by, bw, bh, 'rgba(8,8,12,0.86)'); frame(bx, by, bw, bh, COL.red);
-      R(bx + 8, by + 7, 3, 6, COL.white); R(bx + 11, by + 5, 2, 10, COL.white); R(bx + 13, by + 3, 2, 14, COL.white);
-      P(bx + 18, by + 8, COL.redHi); P(bx + 19, by + 11, COL.redHi); P(bx + 18, by + 14, COL.redHi);
-      textC('ВКЛЮЧИ ЗВУК', bx + 24, by + 4, COL.white, 'F12N');
-      g.globalAlpha = 1;
-    }
   });
 }
-// экран ожидания первого касания (таймлайн ещё не запущен)
-function drawIdle(now) {
+// экран загрузки: пока графика и звук не готовы, запуск заблокирован
+function drawLoading(out, now, p) {
+  const pc = clamp(p, 0, 1);
+  withCtx(out, () => {
+    R(0, 0, 270, 480, COL.bg);
+    for (let y = 24; y < 480; y += 24) for (let x = 12; x < 270; x += 24) P(x, y, '#121216');
+    R(20, 36, 230, 1, '#2e2e35');
+    R(20, 22, 4, 4, COL.red); textC('INCOMING TRANSMISSION', 28, 18, COL.gray1, 'F12N');
+    textC('CH 03', 250, 18, COL.gray3, 'F12N', 'right');
+    // заголовок
+    textC('ЗАГРУЗКА', 135, 86, COL.white, 'F24B', 'center');
+    const dots = Math.floor(now * 2.6) % 4;
+    for (let k = 0; k < 3; k++) R(108 + k * 20, 120, 8, 8, k < dots ? COL.redHi : '#2a2a33');
+    textC('ПОЧТОВЫЙ КЛИЕНТ ANON POST', 135, 140, COL.gray3, 'F12N', 'center');
+    // полоса прогресса
+    const bx = 36, by = 166, bw = 198, bh = 20;
+    R(bx - 2, by - 2, bw + 4, bh + 4, '#2a2a33'); R(bx, by, bw, bh, '#08080c'); frame(bx, by, bw, bh, COL.redLo);
+    const fw = Math.max(2, Math.round((bw - 4) * pc));
+    R(bx + 2, by + 2, fw, bh - 4, COL.red); R(bx + 2, by + 2, fw, 2, COL.redHi); R(bx + 2, by + bh - 4, fw, 2, COL.redLo);
+    for (let x = 8; x < fw - 2; x += 8) R(bx + 2 + x, by + 2, 2, bh - 4, 'rgba(0,0,0,0.16)');
+    if (pc < 0.985) { const sx = bx + 2 + ((now * 70) % Math.max(8, fw)); g.globalAlpha = 0.35; R(sx, by + 2, 5, bh - 4, '#ffffff'); g.globalAlpha = 1; }
+    g.globalAlpha = 0.9; R(bx + 3, by + bh - 7, bw - 6, 1, '#ffffff'); g.globalAlpha = 1;
+    textC(Math.round(pc * 100) + '%', 135, by + 4, COL.white, 'F12N', 'center');
+    // этап загрузки
+    const stage = pc < 0.42 ? 'СБОРКА ГРАФИКИ' : pc < 0.85 ? 'ПОДГОТОВКА ЗВУКА' : 'ПРОВЕРКА ГОТОВНОСТИ';
+    textC(stage, 135, 198, COL.gray2, 'F12N', 'center');
+    for (let k = 0; k < 3; k++) { const ph = fract(now * 1.6 - k * 0.18); g.globalAlpha = 0.25 + 0.75 * (1 - ph); R(120 + k * 7, 214, 4, 2, k === 0 ? COL.redHi : k === 1 ? COL.red : COL.redLo); g.globalAlpha = 1; }
+    // заблокированная кнопка запуска
+    const lx = 55, ly = 262, lw = 160, lh = 46;
+    R(lx, ly, lw, lh, '#2a2a33'); R(lx, ly, lw, 1, '#3a3a46'); R(lx, ly + lh - 1, lw, 1, '#15151b');
+    R(lx + 3, ly + 3, lw - 6, lh - 6, '#0a0a0e');
+    R(lx + 3, ly + 3, lw - 6, 1, '#000'); R(lx + 4, ly + lh - 4, lw - 7, 1, '#1e1e26');
+    // пиксельный замок
+    frame(lx + 40, ly + 19, 12, 10, '#5c5b61'); R(lx + 42, ly + 13, 8, 8, '#0a0a0e'); frame(lx + 42, ly + 13, 8, 8, '#5c5b61');
+    R(lx + 45, ly + 22, 2, 4, '#5c5b61');
+    textC('ВКЛЮЧИТЬ', lx + lw / 2 + 18, ly + 17, '#5c5b61', 'F12B', 'center');
+    const wk = blink(now, 1.0, 0.6);
+    textC('КНОПКА СТАНЕТ АКТИВНА ПОСЛЕ ЗАГРУЗКИ', 135, 326, wk ? COL.gray1 : COL.gray3, 'F12N', 'center');
+    textC('фильм не запустится, пока всё не готово', 135, 342, COL.gray3, 'F12N', 'center');
+    textC('звук включится сразу при старте', 135, 358, COL.gray3, 'F12N', 'center');
+    // пылинки
+    for (let k = 0; k < 12; k++) {
+      const px = ((hash(k * 4.3) * 280 + now * (3 + hash(k) * 5)) % 280) - 5;
+      const py = 40 + hash(k * 7.1) * 380 + Math.sin(now * (0.5 + hash(k * 2.2)) + k) * 6;
+      g.globalAlpha = 0.2 + 0.4 * Math.pow(0.5 + 0.5 * Math.sin(now * (0.7 + hash(k * 3.7)) + k * 1.9), 3); P(px, py, k % 4 ? '#2e2e3a' : COL.gray3); g.globalAlpha = 1;
+    }
+    textC('© 1998 ANON POST SERVICE', 135, 458, COL.gray3, 'F12N', 'center');
+  });
+}
+// экран ожидания первого касания (загрузка завершена, таймлайн ещё не запущен)
+function drawIdle(now, starting, err) {
   withCtx(B.A.x, () => {
     R(0, 0, 270, 480, COL.bg);
     for (let y = 24; y < 480; y += 24) for (let x = 12; x < 270; x += 24) P(x, y, '#121216');
     R(20, 36, 230, 1, '#2e2e35');
     R(20, 22, 4, 4, COL.red); textC('INCOMING TRANSMISSION', 28, 18, COL.gray1, 'F12N');
     textC('CH 03', 250, 18, COL.gray3, 'F12N', 'right');
-    // предупреждение: сначала включи звук
+    // предупреждение: звук включается только вместе со стартом
     const warn = blink(now, 1.0, 0.62);
     const bx = 34, by = 72, bw = 202, bh = 46;
     R(bx, by, bw, bh, 'rgba(8,8,12,0.92)');
@@ -2362,12 +2400,29 @@ function drawIdle(now) {
     }
     textC('ВКЛЮЧИ ЗВУК', bx + 46, by + 7, warn ? COL.white : COL.gray1, 'F16B');
     textC('перед началом', bx + 46, by + 26, COL.gray2, 'F12N');
-    const on = blink(now, 1.2, 0.62);
-    if (on) {
-      textC('▶ НАЖМИТЕ, ЧТОБЫ ОТКРЫТЬ', 135, 236, COL.white, 'F12N', 'center');
-      textC('СООБЩЕНИЕ', 135, 252, COL.red, 'F12N', 'center', 1);
+    // готовность к запуску
+    R(60, 136, 150, 16, 'rgba(8,8,12,0.86)'); frame(60, 136, 150, 16, '#2a4a32');
+    R(67, 141, 6, 6, '#3ad06a'); R(69, 139, 2, 2, '#3ad06a');
+    textC('ЗАГРУЗКА ЗАВЕРШЕНА', 80, 138, '#a8e8b8', 'F12N');
+    const dots = '.'.repeat(1 + (Math.floor(now * 3) % 3));
+    if (starting) {
+      // звук запускается — ждём подтверждения, фильм ещё не идёт
+      textC('ЗАПУСК ЗВУКА' + dots, 135, 236, COL.redHi, 'F16B', 'center');
+      textC('сейчас начнётся воспроизведение', 135, 258, COL.gray1, 'F12N', 'center');
+      for (let k = 0; k < 3; k++) { const on = (Math.floor(now * 6) % 4) > k; R(122 + k * 10, 276, 6, 6, on ? COL.red : '#2a2a33'); }
+    } else if (err) {
+      const bl = blink(now, 0.7, 0.55);
+      textC('ЗВУК НЕ ЗАПУСТИЛСЯ', 135, 232, bl ? COL.redHi : COL.redLo, 'F16B', 'center');
+      textC('КОСНИТЕСЬ ЭКРАНА ЕЩЁ РАЗ', 135, 254, COL.white, 'F12N', 'center');
+      textC('без звука фильм не запускается', 135, 272, COL.gray2, 'F12N', 'center');
+    } else {
+      const on = blink(now, 1.2, 0.62);
+      if (on) {
+        textC('▶ НАЖМИТЕ, ЧТОБЫ ОТКРЫТЬ', 135, 236, COL.white, 'F12N', 'center');
+        textC('СООБЩЕНИЕ', 135, 252, COL.red, 'F12N', 'center', 1);
+      }
+      textC('звук включится сразу при старте', 135, 272, COL.gray1, 'F12N', 'center');
     }
-    textC('звук включится после нажатия', 135, 270, COL.gray3, 'F12N', 'center');
     textC('UNKNOWN MESSAGE RECEIVED', 135, 446, COL.gray3, 'F12N', 'center');
   });
 }
@@ -3026,14 +3081,71 @@ function drawStreetBg(t, mot) {
       }
     });
   }
-  // дорога
-  R(0, 372, 270, 42, '#17171e');
-  R(0, 372, 270, 2, '#30303b'); dith(0, 374, 270, 2, '#22222b', 2);
-  R(0, 410, 270, 4, '#25252f'); R(0, 410, 270, 1, '#3a3a46'); dith(0, 414, 270, 2, '#25252f', 2);
-  // разметка и текстура асфальта
+  // ---- переулок между домами: ещё одна дорога, уходит вглубь ----
+  wrapDraw(sMid, 118, sx => {
+    if (sx < -30 || sx > 310) return;
+    const bx = sx + 14;
+    for (let k = 0; k <= 20; k++) {
+      const p = k / 20, y = Math.round(371 - p * 22), hw = Math.round(13 - p * 9), cx = bx + p * 2;
+      R(cx - hw, y, hw * 2, 1, p < 0.6 ? '#16161e' : '#12121a');
+      R(cx - hw - 1, y, 1, 1, '#34343f'); R(cx + hw, y, 1, 1, '#34343f');
+      if (k % 4 === 1) R(cx - 1, y, 2, 1, '#56555f');
+    }
+    // фонари и припаркованная машина в переулке
+    for (let k = 0; k < 2; k++) {
+      const p = 0.25 + k * 0.42, y = Math.round(371 - p * 22), cx = bx + p * 2, hw = Math.round(13 - p * 9);
+      R(cx - hw - 3, y - 9, 1, 9, '#0b0b11'); P(cx - hw - 3, y - 10, '#ffe9c0');
+      drawGlow(FX.glowWarm, cx - hw - 3, y - 10, 0.10);
+    }
+  });
+  // ---- главная дорога: широкая, три полосы ----
+  R(0, 360, 270, 60, '#17171e');
+  R(0, 360, 270, 2, '#30303b'); dith(0, 362, 270, 2, '#22222b', 2);
+  R(0, 416, 270, 4, '#25252f'); R(0, 416, 270, 1, '#3a3a46'); dith(0, 420, 270, 2, '#25252f', 2);
+  // бордюрные линии
+  R(0, 364, 270, 1, '#5f5e68'); R(0, 415, 270, 1, '#7a7982');
+  // двойная жёлтая осевая
+  R(0, 389, 270, 1, '#b8a34a'); R(0, 392, 270, 1, '#b8a34a');
+  // пунктир между дальними полосами
   const dashOff = -(((cam * 1.0) % 32) + 32) % 32;
-  for (let x = dashOff - 32; x < 280; x += 32) R(x, 391, 16, 2, '#56555f');
-  for (let i = 0; i < 26; i++) { const x = (((i * 61.3 - cam) % 300) + 300) % 300 - 15, y = 376 + ((hash(i * 3.3) * 32) | 0); P(x, y, hash(i) < .5 ? '#23232c' : '#101016'); }
+  for (let x = dashOff - 32; x < 280; x += 32) R(x, 377, 17, 1, '#56555f');
+  // стрелки на асфальте в ближней полосе
+  for (const ax of [212, 522]) wrapDraw(cam, ax, sx => {
+    if (sx < -24 || sx > 292) return;
+    R(sx, 401, 2, 7, '#6f6e78'); R(sx + 2, 403, 2, 3, '#6f6e78'); R(sx - 2, 403, 2, 3, '#6f6e78');
+    R(sx + 5, 401, 2, 7, '#6f6e78'); R(sx + 7, 403, 2, 3, '#6f6e78'); R(sx + 3, 403, 2, 3, '#6f6e78');
+  });
+  // текстура асфальта и заплатки
+  for (let i = 0; i < 38; i++) { const x = (((i * 61.3 - cam) % 300) + 300) % 300 - 15, y = 365 + ((hash(i * 3.3) * 49) | 0); P(x, y, hash(i) < .5 ? '#23232c' : '#101016'); }
+  for (const pt of [[40, 396, 16, 3], [300, 381, 22, 2], [470, 408, 14, 3]]) wrapDraw(cam, pt[0], sx => {
+    if (sx < -30 || sx > 290) return;
+    g.globalAlpha = 0.5; R(sx, pt[1], pt[2], pt[3], '#101017'); g.globalAlpha = 1;
+  });
+  // зебры и стоп-линии
+  for (const cwx of [118, 468]) wrapDraw(cam, cwx, sx => {
+    if (sx < -40 || sx > 300) return;
+    for (let k = 0; k < 8; k++) R(sx, 366 + k * 6, 26, 4, '#bdbcb6');
+    R(sx, 413, 26, 2, '#bdbcb6');
+  });
+  // далёкая эстакада с огнями машин — вторая дорога наверху
+  R(0, 349, 270, 1, '#2a3442'); R(0, 350, 270, 3, '#0c1119');
+  for (let k = 0; k < 10; k++) {
+    const px = ((k * 58 - cam * 0.08) % 580 + 580) % 580 - 40;
+    R(px, 353, 3, 18, '#0a0f16'); R(px - 1, 353, 5, 1, '#1a222c');
+  }
+  // перила эстакады
+  for (let k = 0; k < 24; k++) {
+    const px = ((k * 13 - cam * 0.08) % 312 + 312) % 312;
+    R(px, 347, 1, 2, '#222a34');
+  }
+  R(0, 346, 270, 1, '#1a222c');
+  // поток машин по эстакаде (фары и стопы)
+  for (let k = 0; k < 16; k++) {
+    const px = ((k * 41 + t * (14 + (k % 4) * 6) - cam * 0.08) % 656 + 656) % 656 - 40;
+    const warm = k % 3 === 0;
+    P(px, 348, warm ? '#ffe9c0' : '#ff6258'); P(px + 1, 348, warm ? '#c8b888' : '#8e1418');
+    if (k % 2 === 0) P(px - 1, 348, warm ? '#5a4a38' : '#3a0c10');
+  }
   // лужи с отражениями
   for (const pd of [[78, 399, 27, 5], [286, 404, 33, 6], [432, 398, 22, 4]]) {
     wrapDraw(cam, pd[0], sx => {
@@ -3055,7 +3167,7 @@ function drawStreetBg(t, mot) {
     wrapDraw(sMid, L.x, sx => { if (sx < -20 || sx > 290) return; g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.10; PXE(sx, 402, 16, 3, '#f4e8cb'); g.restore(); });
   }
   // тротуар/земля перед дорогой
-  R(0, 414, 270, 66, '#090c0b'); dith(0, 414, 270, 6, '#0d110f', 2);
+  R(0, 420, 270, 60, '#090c0b'); dith(0, 420, 270, 6, '#0d110f', 2);
 }
 function i0(a) { return hash(a[0] * 1.7 + a[1] * 0.3) * 10; }
 function drawLampLights(t, mot) {
@@ -3148,17 +3260,24 @@ function drawStreetProps(t, mot) {
     g.globalAlpha = fl; textC('MOTEL', sx + 19, 316, '#ff5a86', 'F12N', 'center'); g.globalAlpha = 1;
     if (fl > 0.5) drawGlow(FX.glowRed, sx + 19, 321, 0.16 * fl);
   });
+  // припаркованные машины у дальнего тротуара (перед домами)
+  for (const pk of [{ x: 36, c: '#3a3f4e', hi: '#5a6278', lo: '#1e222c' }, { x: 286, c: '#4a3340', hi: '#6e4e60', lo: '#281a22' }, { x: 470, c: '#33443f', hi: '#4e665f', lo: '#1b2622' }]) {
+    wrapDraw(sMid, pk.x, sx => {
+      if (sx < -44 || sx > 314) return;
+      drawCar(t, sx, 368, 1, { c: pk.c, hi: pk.hi, lo: pk.lo }, 0.95, 0.04);
+    });
+  }
   // пар из канализационного люка
   wrapDraw(cam, 178, sx => {
     if (sx < -26 || sx > 300) return;
-    R(sx - 8, 388, 16, 3, '#2a2a34'); R(sx - 6, 389, 12, 1, '#0c0c12');
+    R(sx - 8, 398, 16, 3, '#2a2a34'); R(sx - 6, 399, 12, 1, '#0c0c12');
     for (let k = 0; k < 5; k++) {
       const p = fract(t * 0.55 + k * 0.21);
-      g.globalAlpha = (1 - p) * 0.28; PXC(sx + Math.sin(p * 6 + k) * 4, 386 - p * 22, 2 + Math.round(p * 3), '#3a3a46'); g.globalAlpha = 1;
+      g.globalAlpha = (1 - p) * 0.28; PXC(sx + Math.sin(p * 6 + k) * 4, 396 - p * 22, 2 + Math.round(p * 3), '#3a3a46'); g.globalAlpha = 1;
     }
   });
 }
-/* ---------- белый плюшевый мишка на мотороллере ---------- */
+/* ---------- курьер в красной форме и красной кепке на мотороллере ---------- */
 const BIKE = { pivot: 24 };
 function scooterState(t, mot) {
   const s = CFG.s4, sp = mot.spd;
@@ -3275,94 +3394,72 @@ function drawBearScooter(t, mot) {
   LR(31, -57, 2, 9, '#3a3a44'); LR(28, -60, 9, 4, '#5c5b61'); LR(29, -59, 7, 2, '#8fa3b0'); P(sx + 30, sy - 59 + yoff(30), '#c8d6dd');
   // передняя вилка
   LR(21, -18, 3, 6, '#55545c'); LR(24, -18, 3, 6, '#55545c');
-  // --- мишка (3/4, видно ближнюю и дальнюю сторону) ---
+  // --- курьер в красной форме и красной кепке ---
   const leanX = Math.round(st.lean * 2.2) + Math.round(st.shake * 0.4);
   const leanY = Math.round(st.lean * 0.8);
   const BB = (lx, ly, w, h, c) => LR(lx + leanX, ly + leanY, w, h, c);
   const BC = (lx, ly, r, c) => PXC(sx + lx + leanX, sy + ly + leanY + Math.round(yoff(lx + leanX)), r, c);
   const hop = st.bounce > 0.25 ? 1 : 0;
-  // пушистый хвостик сзади
-  BC(-23, -39 + hop, 4, '#ddcfb8'); BC(-23, -40 + hop, 3, '#f0e6d2'); BC(-25, -41 + hop, 1, '#fffbf2');
-  // дальняя лапа (чуть выглядывает из-за тела)
-  BB(-4, -31 + hop, 8, 13, '#ddcfb8'); BB(-3, -18 + hop, 8, 3, '#c9b9a0');
-  // дальняя лапа на руле
-  BB(-3, -51 + hop, 16, 4, '#ddcfb8'); BB(9, -51 + hop, 6, 5, '#d8cbb2');
-  // тело: спина темнее, грудь светлее — объём
-  BB(-20, -54 + hop, 24, 25, '#f0e6d2');
-  BB(-20, -54 + hop, 6, 25, '#ddcfb8');
-  BB(-20, -54 + hop, 2, 25, '#c9b9a0');
-  BB(-15, -53 + hop, 4, 22, '#e5dac4');
-  BB(-9, -52 + hop, 13, 21, '#f7f0e0');
-  BB(-4, -50 + hop, 8, 17, '#fbf6ea');
-  BB(-18, -55 + hop, 19, 2, '#fffdf7');
-  BB(-16, -55 + hop, 14, 1, '#f7f0e0');
-  BB(-19, -33 + hop, 22, 3, '#d8cbb2');
-  BB(-16, -31 + hop, 18, 1, '#c9b9a0');
-  // мягкая тень под мишкой на сиденье
-  BB(-16, -30 + hop, 20, 2, '#c9b9a0');
-  // пушистый край спины
-  for (let k = 0; k < 6; k++) P(sx - 21 + leanX, sy - 50 + hop + k * 3 + leanY, k % 2 ? '#f0e6d2' : '#ddcfb8');
-  for (let k = 0; k < 4; k++) P(sx - 19 + leanX, sy - 55 + hop + k * 2 + leanY, '#f0e6d2');
-  // живот-заплатка
-  BB(-12, -47 + hop, 11, 11, '#fbf6ea'); BB(-12, -47 + hop, 11, 1, '#fffdf7'); BB(-12, -37 + hop, 11, 1, '#e5dac4');
-  // шов на животе
-  for (let k = 0; k < 4; k++) P(sx - 7 + k * 3 + leanX, sy - 44 + hop + k * 2 + leanY, '#e5dac4');
-  // тень под ближней лапой на груди
-  BB(1, -45 + hop, 18, 2, '#e5dac4');
-  // ремень через плечо к посылке
-  for (let k = 0; k < 12; k++) LR(-15 - k * 0.9 + leanX, -51 + hop + k * 1.7 + leanY, 2, 2, '#3a2a22');
-  LR(-24 + leanX, -41 + hop + leanY, 3, 3, '#8c8a85'); P(sx - 23 + leanX, sy - 40 + hop + leanY, '#c8c5bc');
-  // ближняя нога на подножке
-  BB(-9, -33 + hop, 10, 14, '#f0e6d2'); BB(-9, -33 + hop, 3, 14, '#ddcfb8');
-  BB(-7, -20 + hop, 9, 7, '#e5dac4'); BB(-6, -16 + hop, 8, 3, '#d8cbb2'); BB(-4, -16 + hop, 3, 1, '#c9b9a0');
-  // ближняя лапа к рулю
-  BB(0, -49 + hop, 20, 5, '#f0e6d2'); BB(0, -49 + hop, 20, 1, '#fffbf2');
-  BB(16, -50 + hop, 8, 8, '#e5dac4'); BB(18, -49 + hop, 5, 6, '#f7f0e0');
-  BB(19, -47 + hop, 1, 2, '#c9b9a0'); BB(21, -47 + hop, 1, 2, '#c9b9a0');
+  const skin = '#e0b08a', skinD = '#c98b66', skinD2 = '#b57a58';
+  // дальняя нога в тёмных штанах
+  BB(-4, -33 + hop, 8, 15, '#1d1d25'); BB(-3, -19 + hop, 8, 4, '#111118');
+  // дальняя рука в красном рукаве
+  BB(-4, -52 + hop, 16, 4, '#b81c22'); BB(9, -52 + hop, 6, 5, skinD);
+  // куртка
+  BB(-19, -56 + hop, 24, 25, COL.red);
+  BB(-19, -56 + hop, 5, 25, '#b81c22');
+  BB(-2, -55 + hop, 6, 23, '#ff4a4e');
+  BB(-16, -56 + hop, 18, 2, '#ff7a70');
+  BB(-19, -32 + hop, 24, 3, '#8e1418');
+  // белая светоотражающая полоса и молния
+  BB(-18, -44 + hop, 22, 2, '#f3f0e7'); BB(-18, -42 + hop, 22, 1, '#c8c5bc');
+  BB(-6, -55 + hop, 1, 23, '#8e1418');
+  // воротник
+  BB(-14, -57 + hop, 14, 3, '#8e1418'); BB(-8, -56 + hop, 4, 2, '#5e0f13');
+  // ремень с пряжкой
+  BB(-18, -34 + hop, 22, 2, '#201a18'); BB(-8, -34 + hop, 4, 3, '#e8c96a');
+  // бейдж на груди
+  BB(2, -50 + hop, 4, 4, '#f3f0e7'); BB(3, -49 + hop, 2, 2, COL.red);
+  // ближняя рука к рулю
+  BB(0, -51 + hop, 20, 5, COL.red); BB(0, -51 + hop, 20, 1, '#ff7a70');
+  BB(15, -52 + hop, 8, 8, '#b81c22'); BB(18, -50 + hop, 5, 5, skin);
+  // ближняя нога и ботинок
+  BB(-10, -33 + hop, 10, 14, '#2a2a36'); BB(-10, -33 + hop, 3, 14, '#1d1d25');
+  BB(-8, -20 + hop, 10, 7, '#2a2a36'); BB(-7, -16 + hop, 9, 3, '#141018');
   // голова
-  const hx = -18, hy = -76 + hop;
-  // дальнее ухо (меньше и темнее)
-  BC(hx + 17, hy + 3, 4, '#ddcfb8'); BC(hx + 17, hy + 3, 3, '#b9a68c');
-  // ближнее ухо
-  BC(hx + 3, hy + 1, 5, '#f0e6d2'); BC(hx + 3, hy + 1, 3, '#c9b9a0'); BC(hx + 2, hy - 1, 1, '#fffbf2');
-  // череп с округлой макушкой
-  BB(hx + 1, hy + 2, 20, 18, '#f0e6d2');
-  BB(hx + 3, hy + 1, 16, 1, '#f0e6d2');
-  BB(hx + 5, hy, 12, 1, '#f0e6d2');
-  BB(hx, hy + 4, 2, 13, '#c9b9a0');
-  BB(hx + 2, hy + 3, 3, 15, '#ddcfb8');
-  BB(hx + 4, hy + 2, 12, 3, '#f7f0e0');
-  BB(hx + 6, hy + 2, 8, 1, '#fffdf7');
-  BB(hx + 14, hy + 7, 7, 11, '#f7f0e0');
-  BB(hx + 19, hy + 8, 2, 9, '#e5dac4');
-  BB(hx + 1, hy + 18, 20, 2, '#d8cbb2');
-  BB(hx + 2, hy + 20, 18, 1, '#c9b9a0');
-  // морда
-  BB(hx + 13, hy + 9, 11, 8, '#f7f0e0'); BB(hx + 13, hy + 9, 11, 1, '#fffdf7'); BB(hx + 13, hy + 16, 11, 1, '#e5dac4');
-  BB(hx + 23, hy + 10, 1, 6, '#d8cbb2');
-  BB(hx + 20, hy + 11, 4, 3, '#201a18'); BB(hx + 21, hy + 11, 1, 1, '#6a5a50');
-  BB(hx + 19, hy + 15, 4, 1, '#8a6f62'); BB(hx + 20, hy + 16, 1, 1, '#8a6f62'); BB(hx + 18, hy + 16, 1, 1, '#8a6f62');
-  // глаза: ближний крупнее, дальний меньше (перспектива)
+  const hx = -16, hy = -73 + hop;
+  BB(hx + 6, hy + 16, 7, 4, skin);            // шея
+  BB(hx + 1, hy + 2, 18, 16, skin);            // лицо
+  BB(hx + 1, hy + 2, 3, 14, skinD);            // тень у дальнего края
+  BB(hx + 15, hy + 5, 4, 10, skin);            // передняя щека
+  BB(hx + 2, hy + 16, 16, 2, skinD);           // подбородок
+  // волосы под кепкой
+  BB(hx, hy + 4, 3, 10, '#3a2a22'); BB(hx + 15, hy + 4, 4, 4, '#3a2a22');
+  BC(hx + 1, hy + 9, 2, skin); BC(hx + 18, hy + 9, 2, skinD);
+  // кепка
+  BB(hx - 1, hy - 4, 21, 8, COL.red);
+  BB(hx + 1, hy - 7, 17, 4, COL.red); BB(hx + 4, hy - 8, 11, 2, COL.red);
+  BB(hx - 1, hy - 4, 21, 2, '#ff6258');
+  BB(hx + 1, hy + 3, 17, 2, '#8e1418');
+  BB(hx - 1, hy + 2, 3, 6, '#b81c22');
+  // козырёк
+  BB(hx + 16, hy + 3, 11, 3, '#8e1418'); BB(hx + 16, hy + 3, 11, 1, '#b81c22'); BB(hx + 24, hy + 4, 3, 2, '#5e0f13');
+  // эмблема на кепке
+  BB(hx + 7, hy - 3, 4, 3, '#f3f0e7'); BB(hx + 8, hy - 2, 2, 1, COL.red);
+  // глаза
   const bl = blink(t + 0.55, 3.4, 0.05);
-  if (bl) { BB(hx + 7, hy + 11, 3, 1, '#201a18'); BB(hx + 14, hy + 11, 2, 1, '#201a18'); }
+  if (bl) { BB(hx + 6, hy + 9, 3, 1, '#201a18'); BB(hx + 13, hy + 9, 2, 1, '#201a18'); }
   else {
-    BB(hx + 7, hy + 9, 3, 4, '#201a18'); BB(hx + 7, hy + 9, 1, 1, '#ffffff');
-    BB(hx + 14, hy + 10, 2, 3, '#201a18'); BB(hx + 14, hy + 10, 1, 1, '#ffffff');
+    BB(hx + 6, hy + 8, 3, 3, '#201a18'); BB(hx + 6, hy + 8, 1, 1, '#ffffff');
+    BB(hx + 13, hy + 9, 2, 3, '#201a18'); BB(hx + 13, hy + 9, 1, 1, '#ffffff');
   }
-  // брови
-  BB(hx + 6, hy + 7, 4, 1, '#c9b9a0'); BB(hx + 13, hy + 8, 3, 1, '#c9b9a0');
-  // румянец
-  g.globalAlpha = 0.35; BB(hx + 4, hy + 15, 4, 2, '#e8a08e'); BB(hx + 15, hy + 16, 3, 2, '#e8a08e'); g.globalAlpha = 1;
-  // шарф вокруг шеи
-  BB(hx - 2, hy + 20, 25, 5, COL.red); BB(hx - 2, hy + 20, 25, 1, COL.redHi); BB(hx - 2, hy + 24, 25, 1, '#8e1418');
-  // развевающиеся концы
-  const sf = Math.sin(t * (8 + st.fast * 8)) * (1.2 + st.fast * 2.2);
-  LR(hx - 8 + leanX, hy + 22 + leanY + Math.round(sf), 8, 4, COL.red);
-  LR(hx - 12 + leanX, hy + 23 + leanY + Math.round(sf), 8, 1, COL.redHi);
-  LR(hx - 14 + leanX, hy + 25 + leanY + Math.round(sf * 1.6), 7, 3, COL.redLo);
-  if (st.fast > 0.4) LR(hx - 20 + leanX, hy + 28 + leanY + Math.round(sf * 2), 6, 2, COL.redLo);
-  // узел шарфа
-  BB(hx + 17, hy + 20, 5, 5, COL.redLo); BB(hx + 18, hy + 20, 3, 3, COL.red); BB(hx + 19, hy + 20, 1, 1, COL.redHi);
+  // брови, нос, рот
+  BB(hx + 5, hy + 6, 4, 1, '#3a2a22'); BB(hx + 12, hy + 7, 3, 1, '#3a2a22');
+  BB(hx + 17, hy + 10, 2, 3, skinD); P(sx + hx + 18, sy + hy + 11, skinD2);
+  BB(hx + 14, hy + 13, 4, 1, '#8a4f3e');
+  // ремень через плечо к посылке
+  for (let k = 0; k < 12; k++) LR(-14 - k * 0.9 + leanX, -52 + hop + k * 1.7 + leanY, 2, 2, '#201a18');
+  LR(-23 + leanX, -42 + hop + leanY, 3, 3, '#8c8a85'); P(sx - 22 + leanX, sy - 41 + hop + leanY, '#c8c5bc');
   // фронтальное колесо
   wheel(25, 9, st.spin);
   // посылка на багажнике (до отрыва)
@@ -3385,9 +3482,9 @@ function drawBearScooter(t, mot) {
   }
   // дым
   drawBikeSmoke(t, st);
-  // облачко «...» над мишкой, пока мотор чихает
+  // облачко «...» над курьером, пока мотор чихает
   if (st.bd > 0.32) {
-    const bx = Math.round(st.x - 11 + Math.sin(t * 2.2) * 1.5), by = Math.round(st.y - 108 + Math.sin(t * 3.1) * 2);
+    const bx = Math.round(st.x - 11 + Math.sin(t * 2.2) * 1.5), by = Math.round(st.y - 110 + Math.sin(t * 3.1) * 2);
     g.globalAlpha = clamp(st.bd * 1.3, 0, 1);
     R(bx, by, 28, 13, 'rgba(8,8,12,0.88)'); frame(bx, by, 28, 13, '#55545c');
     R(bx + 9, by + 13, 5, 3, '#55545c'); R(bx + 10, by + 16, 3, 2, '#55545c');
@@ -3398,7 +3495,7 @@ function drawBearScooter(t, mot) {
   // «!» в момент стоппи и пыль из-под переднего колеса
   if (st.wheelie > 0.35) {
     const a = clamp((st.wheelie - 0.35) * 2.6, 0, 1);
-    const bx = Math.round(st.x - 6 + Math.sin(t * 18) * 1.2), by = Math.round(st.y - 116);
+    const bx = Math.round(st.x - 6 + Math.sin(t * 18) * 1.2), by = Math.round(st.y - 118);
     g.globalAlpha = a;
     R(bx, by, 18, 15, 'rgba(8,8,12,0.9)'); frame(bx, by, 18, 15, COL.redHi);
     R(bx + 6, by + 15, 5, 3, COL.redHi); R(bx + 7, by + 18, 3, 2, COL.redHi);
@@ -3755,24 +3852,69 @@ function drawCar(t, x, gy, dir, pal, sc, honk) {
   g.restore();
   drawGlow(FX.glowWarm, fx, fy, 0.22 + 0.55 * honk);
 }
+function drawBus(t, x, gy, dir, sc) {
+  const X = (lx, w) => Math.round(dir > 0 ? x + lx * sc : x - (lx + w) * sc);
+  const Y = (ly, h) => Math.round(gy + ly * sc);
+  const CR = (lx, ly, w, h, c) => R(X(lx, w), Y(ly, h), Math.max(1, Math.round(w * sc)), Math.max(1, Math.round(h * sc)), c);
+  const cx = lx => x + dir * lx * sc, cy = ly => gy + ly * sc;
+  g.globalAlpha = 0.45; dith(x - 38 * sc, gy + 1, 76 * sc, 3, 'rgba(0,0,0,0.55)', 2); g.globalAlpha = 1;
+  CR(-38, -31, 76, 27, '#c8a24a'); CR(-38, -31, 76, 2, '#f0cf6a'); CR(-38, -6, 76, 2, '#7a5a1c');
+  CR(-38, -17, 76, 2, '#e3262b'); CR(-38, -15, 76, 1, '#ff6258');
+  for (let k = 0; k < 7; k++) CR(-33 + k * 10, -27, 8, 9, '#2a3f6e');
+  CR(31, -28, 5, 11, '#2a3f6e');
+  CR(-2, -25, 1, 19, '#8a6a24'); CR(16, -25, 1, 19, '#8a6a24');
+  CR(34, -10, 3, 3, '#ffe9c0'); CR(-40, -10, 2, 3, COL.red);
+  for (const wx of [-24, 22]) { PXC(cx(wx), cy(-4), 5.2 * sc, '#09090e'); PXC(cx(wx), cy(-4), 3.8 * sc, '#26262f'); PXC(cx(wx), cy(-4), 1.6 * sc, '#8c8a85'); }
+  const fx = cx(37), fy = cy(-9);
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (let d = 0; d < 60; d += 1) { g.globalAlpha = (1 - d / 60) * 0.06; R(fx + dir * d, fy - (2 + d * 0.2), 1, 4 + d * 0.4, '#ffe9c0'); }
+  g.restore();
+}
 function drawTraffic(t, mot) {
   const s = CFG.s4;
   const bd = smooth(inv(s.stop1, s.stop1 + 0.30, t)) * (1 - smooth(inv(s.go2, s.go2 + 0.25, t)));
   const fastP = smooth(inv(s.go2, s.arrive - 0.40, t));
-  const gap = 108 - 6 * bd + 72 * fastP;
-  const carX = 116 + (mot.x - gap - mot.cam) - panAt(t);
-  if (carX > -60 && carX < 320) {
-    const honk = (t > s.stop1 - 0.25 && t < s.arrive - 0.25) ? bd * (0.35 + 0.65 * beatPulse(t)) : 0;
-    drawCar(t, carX, 404, 1, { c: '#2b3552', hi: '#41507a', lo: '#171d2e' }, 1.9, honk);
+  const ourX = 116 + (mot.x - mot.cam) - panAt(t);
+  // --- сначала встречный поток: он в дальних полосах и проходит позади наших машин ---
+  // 1) автобус в самой дальней полосе (y=371)
+  const bus = ((t - s.go + 8.2) * 82 + 40) % 820;
+  const busX = 340 - bus;
+  const busOn = busX > -120 && busX < 340;
+  if (busOn) drawBus(t, busX, 371, -1, 1.24);
+  // 2) две встречные полосы: y=372 (дальняя) и y=383 (ближняя к осевой)
+  const lanes = [
+    { y: 372, sc: 1.22, spd: 104, period: 760, ph: [0.15, 4.0],
+      pal: [{ c: '#3a2634', hi: '#5a4056', lo: '#211621' }, { c: '#263b36', hi: '#3a5a54', lo: '#152220' }] },
+    { y: 383, sc: 1.36, spd: 92, period: 820, ph: [0.9, 5.2],
+      pal: [{ c: '#4a2e1c', hi: '#6e4a2c', lo: '#28180e' }, { c: '#2c2f52', hi: '#464b7c', lo: '#171930' }] }
+  ];
+  for (let li = 0; li < lanes.length; li++) {
+    const L = lanes[li];
+    for (let k = 0; k < L.ph.length; k++) {
+      const oc = ((t - s.go + L.ph[k]) * L.spd + 100) % L.period;
+      const ocx = 306 - oc;
+      if (ocx < -72 || ocx > 306) continue;
+      if (li === 0 && busOn && Math.abs(ocx - busX) < 92) continue; // не наезжать на автобус
+      const fl = 0.22 + 0.6 * beatPulse(t - 0.06 * k);
+      drawCar(t, ocx, L.y, -1, L.pal[k], L.sc, fl);
+    }
   }
-  // встречные машины в дальней полосе
-  const speed = 112;
-  const oc = ((t - s.go + 0.35) * speed + 60) % 640;
-  const ocx = 302 - oc;
-  if (ocx > -80 && ocx < 302 && (carX < -60 || Math.abs(ocx - carX) > 95)) drawCar(t, ocx, 390, -1, { c: '#3a2634', hi: '#5a4056', lo: '#211621' }, 1.70, 0);
-  const oc2 = ((t - s.go + 3.0) * speed + 60) % 640;
-  const ocx2 = 302 - oc2;
-  if (ocx2 > -80 && ocx2 < 302 && (carX < -60 || Math.abs(ocx2 - carX) > 95)) drawCar(t, ocx2, 394, -1, { c: '#263b36', hi: '#3a5a54', lo: '#152220' }, 1.80, 0);
+  // --- теперь наш ряд ---
+  // 3) вторая попутная машина сзади (видна у левого края)
+  const gap = 108 - 6 * bd + 72 * fastP;
+  const carX = ourX - gap;
+  const carX2 = ourX - gap - 62;
+  if (carX2 > -64 && Math.abs(carX2 - carX) > 72) drawCar(t, carX2, 404, 1, { c: '#5c2a30', hi: '#8c444c', lo: '#33161b' }, 1.62, 0.2 + 0.5 * beatPulse(t - 0.05));
+  // 4) синяя машина позади курьера — мигает фарами в такт
+  const honk = (t > s.stop1 - 0.25 && t < s.arrive - 0.25) ? bd * (0.35 + 0.65 * beatPulse(t)) : 0;
+  if (carX > -60 && carX < 320) drawCar(t, carX, 404, 1, { c: '#2b3552', hi: '#41507a', lo: '#171d2e' }, 1.9, honk);
+  // 5) жёлтое такси впереди в той же полосе
+  const taxiX = ourX + 92;
+  if (taxiX > -90 && taxiX < 330) {
+    drawCar(t, taxiX, 404, 1, { c: '#b8862a', hi: '#e8c96a', lo: '#6b4a12' }, 1.45, 0.35 * beatPulse(t - 0.1));
+    R(Math.round(taxiX - 6), Math.round(404 - 23 * 1.45 - 2), 12, 3, '#f3f0e7');
+    R(Math.round(taxiX - 2), Math.round(404 - 23 * 1.45 - 1), 4, 2, '#e8c96a');
+  }
 }
 function drawArrivalHouse(t) {
   const s = CFG.s4;
@@ -3834,7 +3976,7 @@ function drawStreetFrame(t, tLive = t) {
   drawTraffic(t, mot);
   // дом, к которому подъезжаем
   drawArrivalHouse(t);
-  // мишка на мотороллере
+  // курьер в красной форме на мотороллере
   drawBearScooter(t, mot);
   drawLampLights(t, mot);
   // передний план (высокая трава, кусты) — параллакс
@@ -3903,7 +4045,10 @@ function drawS34(out, t) {
    ЗАПУСК: звук — мастер-часы, единый rAF-цикл, эффекты экрана
    ============================================================ */
 const main = {
-  started: false, ended: false, lastT: 0, fallbackStart: 0, frameNo: 0, mode: null, audioBlocked: false,
+  loading: true, loaded: false, loadP: 0, loadStep: 0, loadStart: 0, loadErr: null,
+  starting: false, startErr: false, needTap: false, enginePending: false, startGen: 0,
+  started: false, ended: false, lastT: 0, fallbackStart: 0, frameNo: 0, mode: null,
+  audioReady: false, audioFailed: false, waBuf: null, waDecoding: false, waErr: false,
   hiddenPause: false, canvas: null, ctx: null, unit: null, audio: null, noisePat: null, lowQ: false
 };
 const ev = {};
@@ -3947,20 +4092,6 @@ function drawNoise(out, t) {
 function flashAdd(out, t, t0, dur, a, color = '#ffffff') {
   if (t < t0 || t > t0 + dur) return;
   const p = (t - t0) / dur; out.globalAlpha = Math.pow(1 - p, 1.6) * a; out.fillStyle = color; out.fillRect(0, 0, 270, 480); out.globalAlpha = 1;
-}
-function drawSoundHint(out, t) {
-  if (!main.started || main.ended) return;
-  if (!(main.audioBlocked || (!main.mode && t > 0.8))) return;
-  const a = blink(t, 1.15, 0.55) ? 0.95 : 0.45;
-  const x = 250, y = 5;
-  out.save(); out.globalAlpha = a;
-  out.fillStyle = '#050508'; out.fillRect(x - 3, y - 3, 18, 16);
-  out.fillStyle = '#5c5b61'; out.fillRect(x - 3, y - 3, 18, 1); out.fillRect(x - 3, y + 12, 18, 1); out.fillRect(x - 3, y - 3, 1, 16); out.fillRect(x + 14, y - 3, 1, 16);
-  out.fillStyle = '#e3262b'; // динамик
-  out.fillRect(x, y + 4, 2, 5); out.fillRect(x + 2, y + 2, 2, 9); out.fillRect(x + 4, y + 1, 2, 11);
-  out.fillRect(x + 7, y + 3, 1, 2); out.fillRect(x + 8, y + 5, 1, 1); out.fillRect(x + 8, y + 7, 1, 1); out.fillRect(x + 7, y + 9, 1, 2);
-  out.fillStyle = '#f3f0e7'; for (let k = 0; k < 8; k++) out.fillRect(x + 10 + k, y + 9 - k, 2, 1); // перечёркнут
-  out.restore();
 }
 function drawRepeatBtn(out, t) {
   if (!main.started || t < CFG.s5.repeat) return;
@@ -4029,27 +4160,30 @@ function overlayFx(out, t) {
   }
   out.imageSmoothingEnabled = false;
   out.drawImage(FX.vignette, 0, 0);
-  // подсказка, если звук не разрешён (исчезает, когда звук пошёл)
-  if (main.started && !main.ended && main.audioBlocked && t > 0.25 && t < 9.5) {
-    const bx = 26, by = 414, bw = 218, bh = 20;
+  // звук пропал/приостановлен — фильм стоит на паузе и ждёт касания (молча не играет)
+  if (main.started && !main.ended && main.needTap) {
+    const sec = performance.now() / 1000;
+    const bx = 20, by = 408, bw = 230, bh = 26;
     out.save();
-    out.fillStyle = 'rgba(6,6,9,0.84)'; out.fillRect(bx, by, bw, bh);
-    out.fillStyle = blink(t, 1.1, 0.6) ? '#e3262b' : '#5e0f13';
+    out.fillStyle = 'rgba(6,6,9,0.90)'; out.fillRect(bx, by, bw, bh);
+    out.fillStyle = blink(sec, 1.1, 0.6) ? '#e3262b' : '#5e0f13';
     out.fillRect(bx, by, bw, 1); out.fillRect(bx, by + bh - 1, bw, 1); out.fillRect(bx, by, 1, bh); out.fillRect(bx + bw - 1, by, 1, bh);
     const old = g; g = out;
-    textC('ЗВУК ВЫКЛЮЧЕН — КОСНИТЕСЬ ЭКРАНА', bx + bw / 2, by + 4, '#f3f0e7', 'F12N', 'center');
+    textC('ПАУЗА — КОСНИТЕСЬ ЭКРАНА', bx + bw / 2, by + 3, '#f3f0e7', 'F12N', 'center');
+    textC('ЗВУК ПРОДОЛЖИТСЯ С ЭТОГО МЕСТА', bx + bw / 2, by + 15, COL.gray1, 'F12N', 'center');
     g = old;
     out.restore();
   }
 }
 function render(t, now) {
   const out = main.ctx;
-  const tLive = main.ended ? CFG.s5.end + Math.max(0, (now - (main.endNow == null ? now : main.endNow)) / 1000) : t;
   out.setTransform(1, 0, 0, 1, 0, 0); out.globalAlpha = 1; out.globalCompositeOperation = 'source-over'; out.imageSmoothingEnabled = false;
   out.fillStyle = '#000'; out.fillRect(0, 0, 270, 480);
+  if (main.loading) { drawLoading(out, now / 1000, main.loadP); return; }
   if (!main.started) {
-    drawIdle(now / 1000); out.drawImage(B.A.c, 0, 0); overlayFx(out, -1); return;
+    drawIdle(now / 1000, main.starting, main.startErr); out.drawImage(B.A.c, 0, 0); overlayFx(out, -1); return;
   }
+  const tLive = main.ended ? CFG.s5.end + Math.max(0, (now - (main.endNow == null ? now : main.endNow)) / 1000) : t;
   if (t < CFG.s2.start) { drawS1(t); compositeS1(out, t); }
   else if (t < CFG.s3.start) { drawS2(t); out.drawImage(B.A.c, 0, 0); }
   else if (t < CFG.s4.zoomStart) { drawS3(t); out.drawImage(B.A.c, 0, 0); }
@@ -4057,7 +4191,6 @@ function render(t, now) {
   else { drawStreetDirect(out, t, tLive); }
   overlayFx(out, t);
   drawRepeatBtn(out, t);
-  drawSoundHint(out, t);
 }
 
 let AUDIO_DATA = null;
@@ -4070,16 +4203,21 @@ function audioB64() {
    Два независимых движка: <audio> и Web Audio (AudioBuffer).
    Оба стартуют от жеста; если один заблокирован — играет второй.
    Время фильма берётся из того движка, который реально звучит. */
+function engineDriving() {
+  return (main.mode === 'el' && main.audio && !main.audio.paused && !main.audio.ended) ||
+    (main.mode === 'wa' && main.waCtx && main.waCtx.state === 'running');
+}
 function filmTime(now) {
   if (!main.started) return 0;
   if (main.ended) return CFG.s5.end;
+  if (main.needTap) return main.lastT;
   if (main.mode === 'el' && main.audio && !main.audio.paused) {
     return clamp(main.elBase.filmT + (main.audio.currentTime - main.elBase.ct), 0, CFG.s5.end);
   }
   if (main.mode === 'wa' && main.waCtx && main.waBase && main.waCtx.state === 'running') {
     return clamp(main.waBase.filmT + (main.waCtx.currentTime - main.waBase.t0), 0, CFG.s5.end);
   }
-  return Math.min((now - main.fallbackStart) / 1000, CFG.s5.end);
+  return main.lastT;
 }
 function ensureWACtx() {
   if (main.waCtx) return main.waCtx;
@@ -4088,33 +4226,36 @@ function ensureWACtx() {
   try { main.waCtx = new AC(); } catch (e) { main.waCtx = null; }
   return main.waCtx;
 }
-function unlockAudio() {
+function warmAudioCtx() {
+  // вызывается прямо из обработчика касания — будим Web Audio в рамках жеста
   const ctx = ensureWACtx();
   if (ctx && ctx.state === 'suspended') { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
+  return ctx;
+}
+function unlockAudio() {
+  const ctx = warmAudioCtx();
   decodeWA();
-  // если Web Audio отстал от кадра (пауза/засыпание) — перезапускаем с текущего места
-  if (main.mode === 'wa' && ctx && ctx.state === 'running' && main.waBuf && main.waBase) {
+  if (main.mode === 'wa' && ctx && ctx.state === 'running' && main.waBuf && main.waBase && !main.needTap) {
     const expect = main.waBase.filmT + (ctx.currentTime - main.waBase.t0);
     if (Math.abs(expect - main.lastT) > 0.25) startWA(main.lastT);
   }
 }
 function decodeWA() {
   const b64 = audioB64();
-  if (!b64 || main.waBuf || main.waDecoding) return;
+  if (!b64 || main.waBuf || main.waDecoding || main.waErr) return;
   const ctx = ensureWACtx(); if (!ctx) return;
   main.waDecoding = true;
   const onBuf = buf => {
-    if (main.waBuf) return;                    // колбэк и промис могут сработать дважды
-    main.waBuf = buf; main.waDecoding = false;
-    if (main.started && !main.ended && main.wantWA && main.mode !== 'el') startWA(main.lastT);
+    if (main.waBuf) return;
+    main.waBuf = buf; main.waDecoding = false; main.waErr = false;
   };
-  const onErr = () => { main.waDecoding = false; };
+  const onErr = () => { main.waDecoding = false; main.waErr = true; };
   try {
     const bin = atob(b64), n = bin.length, u8 = new Uint8Array(n);
     for (let i = 0; i < n; i++) u8[i] = bin.charCodeAt(i);
     const p = ctx.decodeAudioData(u8.buffer, onBuf, onErr);
     if (p && p.then) p.then(onBuf).catch(onErr);
-  } catch (e) { main.waDecoding = false; }
+  } catch (e) { main.waDecoding = false; main.waErr = true; }
 }
 function stopWA() {
   if (main.waSrc) { try { main.waSrc.stop(); } catch (e) { } try { main.waSrc.disconnect(); } catch (e) { } main.waSrc = null; }
@@ -4122,93 +4263,151 @@ function stopWA() {
 }
 function startWA(fromT) {
   const ctx = ensureWACtx(); if (!ctx || !main.waBuf) return false;
-  if (ctx.state !== 'running') {
-    try { ctx.resume(); } catch (e) { }
-    if (ctx.state !== 'running') {
-      // контекст ещё просыпается — попробуем через мгновение, уже с текущего кадра
-      if (!main.waRetryTimer) main.waRetryTimer = setTimeout(() => {
-        main.waRetryTimer = null;
-        if (main.started && !main.ended && main.mode !== 'wa' && main.waCtx && main.waCtx.state === 'running') startWA(main.lastT);
-      }, 200);
-      return false;
-    }
-  }
+  if (ctx.state !== 'running') return false;
   stopWA();
   const src = ctx.createBufferSource(); src.buffer = main.waBuf;
   const gain = ctx.createGain(); gain.gain.value = 0;
   src.connect(gain); gain.connect(ctx.destination);
-  try { main.audio.pause(); } catch (e) { }
+  try { if (main.audio) main.audio.pause(); } catch (e) { }
   try { src.start(0, clamp(fromT, 0, Math.max(0, main.waBuf.duration - 0.02))); } catch (e) { return false; }
   main.waSrc = src; main.waGain = gain;
   main.waBase = { filmT: fromT, t0: ctx.currentTime };
-  main.mode = 'wa'; main.audioBlocked = false;
+  main.mode = 'wa';
   return true;
 }
-function startSound(fromT) {
-  main.mode = null; main.wantWA = true;
-  unlockAudio();
+/* Пытается реально запустить звук с позиции fromT.
+   done('el' | 'wa') — звук пошёл; done(null) — не вышло (фильм не запускаем). */
+function tryStartEngine(fromT, done) {
+  const token = ++main.startGen;
+  let finished = false;
+  const ok = mode => { if (finished || token !== main.startGen) return; finished = true; done(mode); };
+  const fail = () => { if (finished || token !== main.startGen) return; finished = true; done(null); };
+  // страховка от «зависших» промисов: через 2,5 с считаем, что звук не запустился
+  setTimeout(fail, 2500);
+  const tryWA = () => {
+    if (finished || token !== main.startGen) return;
+    const ctx = ensureWACtx();
+    if (!ctx || !main.waBuf) { fail(); return; }
+    const go = () => {
+      if (finished || token !== main.startGen) return;
+      if (ctx.state === 'running') { if (startWA(fromT)) ok('wa'); else fail(); }
+      else if (ctx.state === 'suspended') {
+        let p = null; try { p = ctx.resume(); } catch (e) { }
+        if (p && p.then) p.then(() => { if (ctx.state === 'running') { if (!finished && startWA(fromT)) ok('wa'); else fail(); } else fail(); }).catch(() => { });
+        else fail();
+      } else fail();
+    };
+    if (ctx.state === 'running') { go(); return; }
+    let p = null;
+    try { p = ctx.resume(); } catch (e) { }
+    if (p && p.then) p.then(go).catch(() => { });
+    setTimeout(go, 400);   // страховка, если resume() молчит
+  };
   const a = main.audio;
-  let ok = false;
   if (a && !main.audioFailed) {
     try { a.pause(); a.currentTime = fromT; a.volume = 0; } catch (e) { }
     let pr = null, thrown = false;
     try { pr = a.play(); } catch (e) { thrown = true; }
     if (pr && pr.then) {
-      ok = true;
       pr.then(() => {
-        if (!main.started || main.ended) return;
+        if (finished || token !== main.startGen) return;
         if (main.mode === 'wa') { try { a.pause(); } catch (e) { } return; }
-        main.mode = 'el'; main.elBase = { filmT: fromT, ct: a.currentTime }; main.audioBlocked = false;
-      }).catch(() => {
-        if (!main.started || main.ended || main.mode === 'wa') return;
-        if (!startWA(main.lastT)) { main.audioBlocked = true; main.fallbackStart = performance.now() - main.lastT * 1000; }
-      });
-    } else if (!thrown && !a.paused) {
-      ok = true; main.mode = 'el'; main.elBase = { filmT: fromT, ct: a.currentTime }; main.audioBlocked = false;
-    }
+        main.mode = 'el';
+        try { a.volume = 0; } catch (e) { }
+        ok('el');
+      }).catch(() => { if (finished || token !== main.startGen) return; tryWA(); });
+      // если play() «завис», но звук реально пошёл — фиксируем успех; иначе пробуем Web Audio
+      setTimeout(() => {
+        if (finished || token !== main.startGen) return;
+        if (a && !a.paused && !a.ended) { main.mode = 'el'; ok('el'); }
+        else tryWA();
+      }, 1300);
+    } else if (!thrown && a && !a.paused) {
+      main.mode = 'el'; ok('el');
+    } else tryWA();
+  } else tryWA();
+}
+function beginFilm(mode, fromT) {
+  clearParts(); resetEvents();
+  main.starting = false; main.startErr = false; main.needTap = false;
+  main.started = true; main.ended = false; main.lastT = fromT; main.frameNo = 0;
+  main.endNow = 0; main._lastCT = undefined; main.elStall = 0; main.waIdle = 0;
+  if (mode === 'el') {
+    main.mode = 'el';
+    main.elBase = { filmT: fromT, ct: main.audio.currentTime };
+    main._lastCT = main.audio.currentTime;
+    try { main.audio.volume = 0; } catch (e) { }
+  } else {
+    main.mode = 'wa';   // waBase уже выставлен в startWA
   }
-  // <audio> недоступен или отказал синхронно — сразу Web Audio
-  if (!ok) {
-    if (!startWA(fromT)) { main.audioBlocked = true; main.fallbackStart = performance.now() - main.lastT * 1000; }
-  }
+}
+function requestStart() {
+  if (main.loading || !main.loaded || main.starting) return;
+  if (main.started && !main.ended) return;
+  main.starting = true; main.startErr = false;
+  tryStartEngine(0, mode => {
+    if (!mode) { main.starting = false; main.startErr = true; return; }
+    beginFilm(mode, 0);
+  });
+}
+function pauseForTap() {
+  main.needTap = true;
+  try { if (main.audio) main.audio.pause(); } catch (e) { }
+  if (main.waGain) { try { main.waGain.gain.value = 0; } catch (e) { } }
 }
 function tryEnableAudio() {
   if (!main.started || main.ended) return;
-  if (main.mode === 'wa' || (main.mode === 'el' && main.audio && !main.audio.paused)) return;
-  startSound(main.lastT);
+  if (main.enginePending) return;
+  if (engineDriving() && !main.needTap) return;
+  main.enginePending = true;
+  const fromT = main.lastT;
+  tryStartEngine(fromT, mode => {
+    main.enginePending = false;
+    if (!mode) return;                        // остаёмся на паузе, ждём ещё касание
+    if (mode === 'el') {
+      main.mode = 'el'; main.elBase = { filmT: fromT, ct: main.audio.currentTime };
+      main._lastCT = main.audio.currentTime; main.elStall = 0;
+      try { main.audio.volume = 0; } catch (e) { }
+    }
+    main.needTap = false; main.waIdle = 0;
+  });
 }
 function finishFilm() {
   if (main.ended) return;
-  main.ended = true; main.lastT = CFG.s5.end; main.audioBlocked = false; main.endNow = performance.now();
+  main.ended = true; main.lastT = CFG.s5.end; main.needTap = false; main.endNow = performance.now();
   try { main.audio.pause(); } catch (e) { }
   if (main.mode === 'wa' && main.waGain) { try { main.waGain.gain.value = 0; } catch (e) { } }
   stopWA(); main.mode = null;
 }
-function startFilm() {
-  if (main.started) return;
-  clearParts(); resetEvents();
-  main.started = true; main.ended = false; main.lastT = 0; main.frameNo = 0;
-  main.fallbackStart = performance.now(); main.audioBlocked = false; main.mode = null; main.endNow = 0;
-  main._lastCT = undefined; main.elStall = 0;
-  startSound(0);
-}
-function restartFilm() {
-  clearParts(); resetEvents();
-  main.ended = false; main.started = true; main.lastT = 0; main.frameNo = 0;
-  main.fallbackStart = performance.now(); main.audioBlocked = false; main.mode = null; main.endNow = 0;
-  main._lastCT = undefined; main.elStall = 0;
-  startSound(0);
+function setVolume(t) {
+  const v = audioFadeVol(t);
+  if (main.mode === 'el' && main.audio && !main.audio.paused) { try { main.audio.volume = v; } catch (e) { } }
+  if (main.mode === 'wa' && main.waGain) { try { main.waGain.gain.value = v; } catch (e) { } }
 }
 function onTap(e) {
-  if (!main.started) { if (e && e.preventDefault) e.preventDefault(); startFilm(); return; }
-  if (main.ended) { if (e && e.preventDefault) e.preventDefault(); restartFilm(); return; }
+  if (main.loading) { if (e && e.preventDefault) e.preventDefault(); return; }   // пока идёт загрузка — кнопка не работает
   if (e && e.preventDefault) e.preventDefault();
+  warmAudioCtx();
+  if (!main.started || main.ended) { requestStart(); return; }
+  if (main.needTap) { tryEnableAudio(); return; }
   unlockAudio();
-  if (!main.mode || (main.mode === 'el' && main.audio && main.audio.paused) || main.audioBlocked) tryEnableAudio();
 }
 function onKey(e) {
-  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!main.started) startFilm(); else if (main.ended) restartFilm(); else { unlockAudio(); tryEnableAudio(); } }
-  if (e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К') { if (main.started) restartFilm(); }
+  if (e.key === ' ' || e.key === 'Enter') {
+    e.preventDefault();
+    if (main.loading) return;
+    if (!main.started || main.ended) { requestStart(); return; }
+    if (main.needTap) { tryEnableAudio(); return; }
+    unlockAudio();
+  }
+  if (e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К') {
+    if (main.loaded && main.started) {
+      main.started = false; main.ended = false; main.needTap = false; main.frameNo = 0; main.lastT = 0;
+      main.endNow = 0; main.mode = null; main.enginePending = false;
+      try { main.audio.pause(); } catch (err) { } stopWA();
+      requestStart();
+    }
+  }
 }
 function resize() {
   const stage = document.getElementById('stage'), unit = main.unit;
@@ -4220,48 +4419,90 @@ function resize() {
   unit.style.width = w + 'px'; unit.style.height = h + 'px';
   document.documentElement.style.setProperty('--px', (h / 480).toFixed(4) + 'px');
 }
+const LOAD_STEPS = [
+  () => { buildFx(); },
+  () => { initBuffers(); },
+  () => { buildWorldBuf(); },
+  () => { buildWorld(); },
+  () => { buildDesktop(); },
+  () => { buildStreet(); },
+  () => { buildHeart(); buildSmallHearts(); },
+  () => { buildStamp(); buildCone(); buildMotion(); },
+  () => { initScene2(); }
+];
+function loadAllSync() {
+  // для автономных тестовых рендеров: выполнить все шаги загрузки сразу
+  while (main.loadStep < LOAD_STEPS.length) { LOAD_STEPS[main.loadStep](); main.loadStep++; }
+  main.loading = false; main.loaded = true; main.loadP = 1;
+}
+function stepLoading(now) {
+  const N = LOAD_STEPS.length;
+  if (main.loadStep < N) {
+    const fn = LOAD_STEPS[main.loadStep];
+    main.loadStep++;
+    try { fn(); } catch (e) { main.loadErr = e; }
+    main.loadP = 0.06 + 0.56 * main.loadStep / N;
+    return;
+  }
+  const a = main.audio;
+  const elReady = main.audioFailed || main.audioReady || (a && a.readyState >= 3);
+  const waSettled = !main.waCtx || main.waBuf || main.waErr;
+  const t = now - main.loadStart;
+  main.loadP = 0.62 + (elReady ? 0.20 : 0) + (waSettled ? 0.13 : 0) + Math.min(0.04, Math.max(0, t - 450) / 2000);
+  if (t > 450 && ((elReady && waSettled) || t > 6000)) {
+    main.loading = false; main.loaded = true; main.loadP = 1;
+  }
+}
 let slowAcc = 0;
 function loop(now) {
   requestAnimationFrame(loop);
-  const t = main.started ? filmTime(now) : 0;
-  if (main.started && !main.ended) {
-    // если звук сейчас не ведёт время — держим резервный таймер привязанным к кадру,
-    // чтобы включение/отключение звука не давало скачков
-    const driving = (main.mode === 'el' && main.audio && !main.audio.paused) ||
-      (main.mode === 'wa' && main.waCtx && main.waCtx.state === 'running');
-    if (!driving) main.fallbackStart = now - t * 1000;
+  if (main.loading) {
+    if (!main.loadStart) main.loadStart = now;
+    stepLoading(now);
+    main.frameNo++;
+    render(0, now);
+    return;
+  }
+  if (!main.started) { main.frameNo++; render(0, now); return; }
+  let t = main.ended ? CFG.s5.end : filmTime(now);
+  if (!main.ended && !main.needTap && !main.hiddenPause) {
     let dt = t - main.lastT; if (dt < 0) dt = 0; if (dt > 0.08) dt = 0.08;
-    // <audio> может «играть», но не двигать время (не декодировался/залип на data:URI) —
-    // тогда тихо уходим на Web Audio, а если и он не готов, на резервный таймер.
-    if (main.mode === 'el' && main.audio && !main.audio.paused) {
+    // 1) звук должен реально идти; если движок пропал — пауза до касания (молча не играем)
+    if (main.mode === 'el' && (!main.audio || main.audio.paused || main.audio.ended)) {
+      pauseForTap();
+    }
+    // 2) <audio> «играет», но время не двигается — тихо переходим на Web Audio
+    if (!main.needTap && main.mode === 'el' && main.audio && !main.audio.paused) {
       const ct = main.audio.currentTime;
       if (main._lastCT != null && Math.abs(ct - main._lastCT) < 0.0005) main.elStall = (main.elStall || 0) + dt;
       else main.elStall = 0;
       main._lastCT = ct;
-      if (main.elStall > 1.2) {
+      if (main.elStall > 1.0) {
         main.elStall = 0;
-        if (!startWA(main.lastT)) { main.mode = null; main.audioBlocked = true; main.fallbackStart = now - main.lastT * 1000; }
+        if (startWA(main.lastT)) { t = filmTime(now); main._lastCT = undefined; }
+        else pauseForTap();
       }
     }
-    handleEvents(t);
-    updateParts(dt);
-    const v = audioFadeVol(t);
-    if (main.mode === 'el' && main.audio && !main.audio.paused) { try { main.audio.volume = v; } catch (e) { } }
-    if (main.mode === 'wa' && main.waGain) { try { main.waGain.gain.value = v; } catch (e) { } }
-    // если трек кончился чуть раньше таймлайна — досматриваем по резервному таймеру
-    if (main.mode === 'wa' && main.waBuf && (t >= main.waBuf.duration - 0.03)) { main.mode = null; main.fallbackStart = now - main.lastT * 1000; }
-    // Web Audio не запустился/приостановлен — не замораживаем фильм, уходим на таймер
-    if (main.mode === 'wa' && main.waCtx && main.waCtx.state !== 'running' && !main.hiddenPause) {
+    // 3) Web Audio приостановился — пауза до касания
+    if (main.mode === 'wa' && main.waCtx && main.waCtx.state !== 'running') {
       main.waIdle = (main.waIdle || 0) + dt;
-      if (main.waIdle > 0.7) { main.waIdle = 0; stopWA(); main.mode = null; main.audioBlocked = true; main.fallbackStart = now - main.lastT * 1000; }
+      if (main.waIdle > 0.7) { main.waIdle = 0; stopWA(); main.mode = null; pauseForTap(); }
     } else main.waIdle = 0;
-    // адаптация под слабые устройства
-    if (dt > 0.034) slowAcc += 1; else slowAcc = Math.max(0, slowAcc - 0.25);
-    if (slowAcc > 45) main.lowQ = true;
-    if (t >= CFG.s5.end - 0.001) finishFilm();
+    if (!main.needTap) {
+      handleEvents(t);
+      updateParts(dt);
+      setVolume(t);
+      // адаптация под слабые устройства
+      if (dt > 0.034) slowAcc += 1; else slowAcc = Math.max(0, slowAcc - 0.25);
+      if (slowAcc > 45) main.lowQ = true;
+      // трек кончился — завершаем фильм (дальше сцена живёт: сердце бьётся, сердечки падают)
+      if (t >= CFG.s5.end - 0.001) finishFilm();
+      else if (main.mode === 'wa' && main.waBuf && t >= main.waBuf.duration - 0.02) finishFilm();
+    }
   }
-  main.lastT = t; main.frameNo++;
-  render(t, now);
+  main.lastT = main.ended ? CFG.s5.end : t;
+  main.frameNo++;
+  render(main.lastT, now);
 }
 function boot() {
   main.canvas = document.getElementById('screen');
@@ -4269,20 +4510,22 @@ function boot() {
   main.unit = document.getElementById('unit');
   main.audio = document.getElementById('audio');
   main.ctx.imageSmoothingEnabled = false;
-  // графика
-  buildFx(); buildWorldBuf(); buildWorld(); buildDesktop(); buildStreet(); buildHeart(); buildSmallHearts(); buildStamp(); buildCone();
-  buildMotion(); initBuffers(); initScene2();
   // звук: трек встроен в HTML (data:URI) — не зависит от того, откуда открыт файл
-  main.mode = null; main.audioFailed = false; main.audioBlocked = false; main.wantWA = true;
-  main.elBase = { filmT: 0, ct: 0 }; main.waBase = null;
+  main.mode = null; main.audioFailed = false; main.audioReady = false; main.startGen = 0; main.enginePending = false;
   if (main.audio) {
     try {
       if (typeof AUDIO_SRC === 'string' && AUDIO_SRC.length > 100) main.audio.src = AUDIO_SRC; else main.audio.src = 'track.mp3';
     } catch (e) { main.audioFailed = true; }
-    main.audio.addEventListener('error', () => { main.audioFailed = true; });
+    const onReady = () => { if (main.audio && main.audio.readyState >= 3) main.audioReady = true; };
+    try {
+      main.audio.addEventListener('canplaythrough', onReady);
+      main.audio.addEventListener('canplay', onReady);
+      main.audio.addEventListener('loadeddata', onReady);
+      main.audio.addEventListener('error', () => { main.audioFailed = true; });
+    } catch (e) { }
     try { main.audio.load(); } catch (e) { }
   }
-  // готовим Web Audio заранее (контекст может быть suspended до жеста)
+  // готовим Web Audio заранее: контекст может быть suspended до жеста, но буфер декодируем сразу
   try { ensureWACtx(); decodeWA(); } catch (e) { }
   // ввод
   window.addEventListener('pointerdown', onTap, { passive: false });
@@ -4303,7 +4546,7 @@ function boot() {
       main.hiddenPause = false;
       if (main.mode === 'wa' && main.waCtx) {
         try { const p = main.waCtx.resume(); if (p && p.catch) p.catch(() => { }); } catch (e) { }
-        const ft = main.lastT; setTimeout(() => { if (main.mode === 'wa' && main.waCtx && main.waCtx.state === 'running') startWA(ft); }, 80);
+        const ft = main.lastT; setTimeout(() => { if (main.mode === 'wa' && main.waCtx && main.waCtx.state === 'running' && !main.needTap) startWA(ft); }, 80);
       }
       if (main.mode === 'el' && main.audio && !main.audio.ended) { const pr = main.audio.play(); if (pr && pr.catch) pr.catch(() => { }); }
     }
